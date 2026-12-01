@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch: # allow running all checks by hand
   schedule:
     - cron: "17 6 * * 1" # weekly, to catch newly published vulnerabilities
 
