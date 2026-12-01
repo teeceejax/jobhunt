@@ -57,10 +57,9 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: ${{ env.UV_VERSION }}
-      - name: Audit locked dependencies for known vulnerabilities
-        run: |
-          uv export --locked --all-extras --no-emit-project -o "$RUNNER_TEMP/requirements.txt" > /dev/null
-          uvx pip-audit@2.10.1 --require-hashes --disable-pip -r "$RUNNER_TEMP/requirements.txt"
+      - run: uv lock --check
+      - name: Audit every locked version for known vulnerabilities
+        run: uv run --no-project --python 3.13 .github/scripts/audit_lock.py
 
   secrets:
     runs-on: ubuntu-latest

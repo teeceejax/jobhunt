@@ -4,7 +4,7 @@ Bug reports and pull requests are welcome.
 
 ## Set up
 
-You need Python 3.11+, Docker, and [uv](https://docs.astral.sh/uv/).
+You need Python 3.11.5+, Docker, and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 docker compose up -d db
