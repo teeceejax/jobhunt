@@ -76,3 +76,14 @@ def test_resume_parse_endpoint(db, client):
     body = r.json()
     assert body["name"] == "Jane Doe"
     assert "python" in body["skills"]
+
+
+def test_links_are_classified_by_hostname():
+    text = (
+        "Jane Doe\nhttps://notgithub.com/someone\nhttps://www.github.com/janedoe\n"
+        "https://uk.linkedin.com/in/janedoe\n"
+    )
+    links = parse_resume_text(text)["links"]
+    assert links["github"] == "https://github.com/janedoe"
+    assert links["linkedin"] == "https://linkedin.com/in/janedoe"
+    assert links["portfolio"] == "https://notgithub.com/someone"

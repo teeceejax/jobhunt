@@ -59,3 +59,8 @@ def test_slug_from_host():
     assert _slug_from_host("https://careers.welltheory.com/") == "welltheory"
     assert _slug_from_host("https://www.figma.com/careers") == "figma"
     assert _slug_from_host("https://acme.co.uk/jobs") == "acme"
+
+
+def test_lookalike_workday_hosts_are_ignored():
+    assert detect_from_url("https://acme.wd5.myworkdayjobs.com.evil.example/Site") is None
+    assert detect_from_url("https://evilmyworkdayjobs.com/Site") is None

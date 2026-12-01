@@ -1,8 +1,6 @@
-import httpx
 import pytest
 
 from jobhunt.config import Config
-from jobhunt.detect import DetectionError, _require_public_address
 from jobhunt.security import check_bind
 
 CONTACT = {"name": "Riley"}
@@ -52,19 +50,3 @@ def test_network_binding_requires_token():
     check_bind(Config(allow_unauthenticated=True), "0.0.0.0")
     with pytest.raises(SystemExit):
         check_bind(Config(access_token="", allow_unauthenticated=False), "0.0.0.0")
-
-
-@pytest.mark.parametrize(
-    "url",
-    [
-        "http://127.0.0.1/",
-        "http://localhost:5432/",
-        "http://10.0.0.1/",
-        "http://169.254.169.254/latest/meta-data/",
-        "http://[::1]/",
-        "ftp://example.com/",
-    ],
-)
-def test_board_detection_refuses_private_addresses(url):
-    with pytest.raises(DetectionError):
-        _require_public_address(httpx.Request("GET", url))

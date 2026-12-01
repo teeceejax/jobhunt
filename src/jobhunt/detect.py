@@ -15,9 +15,7 @@ guessed from a domain.
 
 from __future__ import annotations
 
-import ipaddress
 import re
-import socket
 from typing import Any
 from urllib.parse import urlparse
 
@@ -27,6 +25,7 @@ from bs4 import BeautifulSoup
 from .ats.workday import parse_workday_url
 from .boards import add_board
 from .db import connection
+from .netguard import BlockedAddress, PublicOnlyTransport
 from .normalize import clean_text
 
 UA = "Mozilla/5.0 (compatible; jobHunt-detect/0.1)"
@@ -53,23 +52,7 @@ _WORKDAY_HTML = re.compile(
 )
 
 _NON_SLUGS = {"embed", "job_board", "v1", "jobs", "job", "api"}
-
-
-def _require_public_address(request: httpx.Request) -> None:
-    """Refuse to fetch addresses on this machine or a private network.
-
-    Runs for every request, including redirects, because the URL comes from user input.
-    """
-    host = request.url.host
-    if request.url.scheme not in ("http", "https"):
-        raise DetectionError("only http and https addresses are supported")
-    try:
-        infos = socket.getaddrinfo(host, request.url.port or 443, type=socket.SOCK_STREAM)
-    except (socket.gaierror, UnicodeError):
-        raise DetectionError(f"could not find the website '{host}'") from None
-    for info in infos:
-        if not ipaddress.ip_address(info[4][0].split("%")[0]).is_global:
-            raise DetectionError(f"'{host}' is not a public website")
+_WORKDAY_DOMAINS = (".myworkdayjobs.com", ".myworkdaysite.com")
 
 
 def _slug_from_host(url: str) -> str:
@@ -94,7 +77,7 @@ def detect_from_url(url: str) -> dict[str, Any] | None:
         return {"provider": "lever", "slug": path.split("/")[0]}
     if host == "jobs.ashbyhq.com" and path:
         return {"provider": "ashby", "slug": path.split("/")[0]}
-    if "myworkdayjobs.com" in host or "myworkdaysite.com" in host:
+    if host.endswith(_WORKDAY_DOMAINS):
         try:
             wd = parse_workday_url(url)
         except ValueError:
@@ -224,33 +207,41 @@ def detect_board(url: str, name: str | None = None, timeout: float = 15.0) -> di
     if "://" not in url:
         url = f"https://{url}"
 
+    # The URL is user input, so every request goes through the public-only transport.
     with httpx.Client(
         timeout=timeout,
         follow_redirects=True,
         headers={"User-Agent": UA},
-        event_hooks={"request": [_require_public_address]},
+        transport=PublicOnlyTransport(),
     ) as client:
-        direct = detect_from_url(url)
-        if direct:
-            count = _job_count(client, direct)
-            return _finalize(direct, name, url, "ats-url", count)
+        try:
+            return _detect(client, url, name)
+        except BlockedAddress as exc:
+            raise DetectionError(str(exc)) from exc
 
-        detection, html = detect_from_page(client, url)
-        if detection:
-            count = _job_count(client, detection)
-            return _finalize(detection, name or _name_from_html(html), url, "page", count)
 
-        slug = _slug_from_host(url)
-        probed = probe_slug(client, slug) if slug else None
-        if probed:
-            count = probed.get("job_count")
-            return _finalize(probed, name, url, "probe", count)
+def _detect(client: httpx.Client, url: str, name: str | None) -> dict[str, Any]:
+    direct = detect_from_url(url)
+    if direct:
+        count = _job_count(client, direct)
+        return _finalize(direct, name, url, "ats-url", count)
 
-        raise DetectionError(
-            f"no Greenhouse/Lever/Ashby/Workday board found for {url} "
-            f"(tried slug '{slug}') — the careers site may be JS-rendered or use "
-            f"an unsupported ATS"
-        )
+    detection, html = detect_from_page(client, url)
+    if detection:
+        count = _job_count(client, detection)
+        return _finalize(detection, name or _name_from_html(html), url, "page", count)
+
+    slug = _slug_from_host(url)
+    probed = probe_slug(client, slug) if slug else None
+    if probed:
+        count = probed.get("job_count")
+        return _finalize(probed, name, url, "probe", count)
+
+    raise DetectionError(
+        f"no Greenhouse/Lever/Ashby/Workday board found for {url} "
+        f"(tried slug '{slug}') — the careers site may be JS-rendered or use "
+        f"an unsupported ATS"
+    )
 
 
 def _finalize(

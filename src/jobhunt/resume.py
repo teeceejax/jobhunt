@@ -11,11 +11,15 @@ import io
 import re
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 PHONE_RE = re.compile(r"(?:\+?\(?\d[\d\s().-]{7,}\d)")
-GITHUB_RE = re.compile(r"github\.com/([A-Za-z0-9_.-]+)", re.I)
-LINKEDIN_RE = re.compile(r"linkedin\.com/(?:in|pub)/([A-Za-z0-9_.-]+)", re.I)
+# The lookbehind stops "notgithub.com" and "github.com.example" style matches.
+GITHUB_RE = re.compile(r"(?<![\w.-])(?:www\.)?github\.com/([A-Za-z0-9_.-]+)", re.I)
+LINKEDIN_RE = re.compile(
+    r"(?<![\w.-])(?:[a-z]{2,3}\.)?linkedin\.com/(?:in|pub)/([A-Za-z0-9_.-]+)", re.I
+)
 URL_RE = re.compile(r"https?://[^\s<>()]+", re.I)
 LOCATION_RE = re.compile(r"\b([A-Z][a-zA-Z .'-]+),\s*([A-Z]{2}|[A-Z][a-zA-Z]+)\b")
 DATE_RANGE_RE = re.compile(
@@ -214,6 +218,15 @@ def extract_text(data: bytes, filename: str) -> str:
     return data.decode("utf-8", errors="replace")
 
 
+def _is_profile_site(url: str) -> bool:
+    """True for GitHub and LinkedIn links, judged by hostname only."""
+    try:
+        host = (urlsplit(url).hostname or "").lower()
+    except ValueError:
+        return False
+    return any(host == d or host.endswith(f".{d}") for d in ("github.com", "linkedin.com"))
+
+
 def _clean_lines(text: str) -> list[str]:
     lines = [re.sub(r"\s+", " ", ln).strip() for ln in text.splitlines()]
     return [ln for ln in lines if ln]
@@ -319,7 +332,7 @@ def parse_resume_text(text: str) -> dict[str, Any]:
     if li:
         links["linkedin"] = f"https://linkedin.com/in/{li.group(1)}"
     for url in URL_RE.findall(text):
-        if "github.com" in url or "linkedin.com" in url:
+        if _is_profile_site(url):
             continue
         # first other URL is treated as a portfolio
         links.setdefault("portfolio", url.rstrip(".,);"))
