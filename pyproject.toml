@@ -30,7 +30,7 @@ dependencies = [
     "python-dotenv>=1.0",
     "python-multipart>=0.0.18",
     "soupsieve>=3.0.2",  # earlier versions have denial-of-service flaws
-    "uvicorn[standard]>=0.30",
+    "uvicorn[standard]>=0.54.0",
 ]
 
 [project.optional-dependencies]
