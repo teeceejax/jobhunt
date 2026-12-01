@@ -1,0 +1,48 @@
+# Run everything:   docker compose up -d --build
+# Then open:        http://localhost:8080
+name: jobhunt
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: jobhunt
+    ports:
+      - "127.0.0.1:${JOBHUNT_DB_PORT:-5433}:5432" # this machine only
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # -h forces TCP, so the temporary first-run server doesn't count as ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d jobhunt"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env # optional personal settings, see .env.example
+        required: false
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/jobhunt
+      HOST: 0.0.0.0 # inside the container only; the port below is published to localhost
+      PORT: "8080"
+      OUTBOX_DIR: /data/outbox
+      JOBHUNT_ALLOW_UNAUTHENTICATED: "true" # remove if you publish the port beyond localhost
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:${JOBHUNT_PORT:-8080}}
+      SYNC_INTERVAL_MINUTES: ${SYNC_INTERVAL_MINUTES:-180}
+    ports:
+      - "127.0.0.1:${JOBHUNT_PORT:-8080}:8080"
+    volumes:
+      - app-data:/data
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  app-data:

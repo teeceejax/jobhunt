@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jobHunt · companies</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header>
+  <h1>job<span>Hunt</span></h1>
+  <nav><a href="/">Jobs</a><a href="/me">My matches</a><a href="/profile">Profile</a><a href="/companies" aria-current="page">Companies</a><a href="/contacts">Contacts</a></nav>
+  
+</header>
+<main>
+  <p class="lead">Track any company whose careers site runs on Greenhouse, Lever, Ashby or Workday. Paste the address of its careers page.</p>
+  <form id="form">
+    <label for="url">Careers page address *</label>
+    <input id="url" name="url" required placeholder="https://example.com/careers">
+    <label for="name">Company name (optional)</label>
+    <input id="name" name="name">
+    <button class="primary" type="submit">Find and add</button>
+  </form>
+  <div id="result" class="msg" role="status"></div>
+  <h2>Tracked companies</h2>
+  <div id="table" class="scroll"><div class="empty">Loading…</div></div>
+</main>
+<script src="/static/common.js"></script>
+<script src="/static/companies.js"></script>
+</body>
+</html>

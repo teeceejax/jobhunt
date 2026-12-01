@@ -1,0 +1,23 @@
+# secrets and personal data
+.env
+.env.*
+!.env.example
+outbox/
+*.log
+*.mbox
+*.eml
+Connections.csv
+*.pdf
+*.docx
+
+# tooling
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.idea/
+.vscode/

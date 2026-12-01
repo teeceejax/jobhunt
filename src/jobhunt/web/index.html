@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jobHunt · jobs</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header>
+  <h1>job<span>Hunt</span></h1>
+  <nav><a href="/" aria-current="page">Jobs</a><a href="/me">My matches</a><a href="/profile">Profile</a><a href="/companies">Companies</a><a href="/contacts">Contacts</a></nav>
+  <span class="muted" id="stats">loading…</span>
+  <button id="syncBtn" class="primary push">Sync now</button>
+</header>
+<div id="welcome" class="notice"></div>
+<div class="controls">
+  <input type="search" id="q" aria-label="Search" placeholder="Search title, stack, description…" />
+  <select id="company" aria-label="Company"><option value="">All companies</option></select>
+  <select id="remote" aria-label="Location type">
+    <option value="">Any location</option>
+    <option value="true">Remote only</option>
+    <option value="false">On-site only</option>
+  </select>
+  <input type="number" id="minSalary" aria-label="Minimum salary" placeholder="Min salary" min="0" step="10000" />
+  <select id="status" aria-label="Status"><option value="open">Open</option><option value="closed">Closed</option><option value="all">All</option></select>
+  <select id="sort" aria-label="Sort">
+    <option value="newest">Newest first</option>
+    <option value="salary">Salary (high first)</option>
+    <option value="company">Company A–Z</option>
+  </select>
+</div>
+<div id="note" class="notice"></div>
+<div class="scroll">
+<table>
+  <thead>
+    <tr>
+      <th>Role</th><th>Company</th><th>Location</th><th>Salary</th>
+      <th>First seen</th><th>Apply</th>
+    </tr>
+  </thead>
+  <tbody id="rows"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+</table>
+</div>
+<div class="pager">
+  <button id="prev">‹ Prev</button><span id="pageInfo"></span><button id="next">Next ›</button>
+</div>
+<script src="/static/common.js"></script>
+<script src="/static/index.js"></script>
+</body>
+</html>

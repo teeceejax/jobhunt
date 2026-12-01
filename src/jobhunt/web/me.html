@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jobHunt · my matches</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header>
+  <h1>job<span>Hunt</span></h1>
+  <nav><a href="/">Jobs</a><a href="/me" aria-current="page">My matches</a><a href="/profile">Profile</a><a href="/companies">Companies</a><a href="/contacts">Contacts</a></nav>
+  
+</header>
+<main>
+  <h2>Shortlist <span class="muted" id="matchCount"></span></h2>
+  <div id="matches" class="scroll"><div class="empty">Loading…</div></div>
+  <h2>Tracker</h2>
+  <div id="tracker" class="scroll"><div class="empty">Nothing tracked yet.</div></div>
+</main>
+<div id="toast" role="status"></div>
+<script src="/static/common.js"></script>
+<script src="/static/me.js"></script>
+</body>
+</html>

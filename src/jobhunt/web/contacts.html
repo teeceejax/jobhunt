@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jobHunt · contacts</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header>
+  <h1>job<span>Hunt</span></h1>
+  <nav><a href="/">Jobs</a><a href="/me">My matches</a><a href="/profile">Profile</a><a href="/companies">Companies</a><a href="/contacts" aria-current="page">Contacts</a></nav>
+  
+</header>
+<main>
+  <p class="lead">Add people you <b>already know</b> at companies you track. Matching roles there are flagged and you can draft an intro request.</p>
+  <h2>Add a person</h2>
+  <form id="form">
+    <label for="name">Name *</label><input id="name" name="name" required>
+    <label for="company">Company</label><input id="company" name="company">
+    <label for="email">Email (optional; its domain helps find the company)</label><input id="email" name="email" type="email">
+    <label for="relationship">How you know them</label><input id="relationship" name="relationship" placeholder="former colleague">
+    <label for="notes">Notes</label><input id="notes" name="notes">
+    <button class="primary" type="submit">Save contact</button>
+  </form>
+  <h2>Import from LinkedIn</h2>
+  <label for="linkedin">Connections.csv</label>
+  <input type="file" id="linkedin" accept=".csv,text/csv">
+  <div class="hint">Only people at tracked companies are saved. The file itself isn't stored.</div>
+  <div id="result" class="msg" role="status"></div>
+  <h2>Your contacts</h2>
+  <div id="table" class="scroll"><div class="empty">Loading…</div></div>
+</main>
+<script src="/static/common.js"></script>
+<script src="/static/contacts.js"></script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jobHunt · profile</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header>
+  <h1>job<span>Hunt</span></h1>
+  <nav><a href="/">Jobs</a><a href="/me">My matches</a><a href="/profile" aria-current="page">Profile</a><a href="/companies">Companies</a><a href="/contacts">Contacts</a></nav>
+  
+</header>
+<main class="narrow">
+  <p class="lead">Used to rank open roles and draft intro messages. It stays in your own database.</p>
+  <form id="form">
+    <label for="resume">Start from your resume (optional)</label>
+    <input type="file" id="resume" accept=".pdf,.docx,.txt">
+    <div class="hint">Fills in what it can. Review before saving. The file isn't stored.</div>
+    <div id="resumeMsg" class="msg" role="status"></div>
+    <label for="name">Name *</label><input id="name" name="name" required>
+    <label for="email">Email (for email alerts)</label><input id="email" name="email" type="email">
+    <label for="headline">Headline</label><input id="headline" name="headline" placeholder="Senior accountant">
+    <label for="target_titles">Target job titles * (comma-separated)</label>
+    <input id="target_titles" name="target_titles" required placeholder="Product Manager, Program Manager">
+    <label for="skills">Skills * (comma-separated)</label>
+    <input id="skills" name="skills" required placeholder="budgeting, excel, forecasting">
+    <label for="proof_url">Portfolio or profile link</label>
+    <input id="proof_url" name="proof_url" type="url" placeholder="https://">
+    <label for="proof_summary">One thing you're proud of (used in intro drafts)</label>
+    <textarea id="proof_summary" name="proof_summary" placeholder="I cut our month-end close from ten days to four"></textarea>
+    <label for="focus_companies">Focus companies (comma-separated)</label>
+    <input id="focus_companies" name="focus_companies" placeholder="Leave empty to match every tracked company">
+    <div class="hint" id="tracked"></div>
+    <button class="primary" type="submit">Save profile</button>
+  </form>
+  <div id="result" class="msg" role="status"></div>
+</main>
+<script src="/static/common.js"></script>
+<script src="/static/profile.js"></script>
+</body>
+</html>
