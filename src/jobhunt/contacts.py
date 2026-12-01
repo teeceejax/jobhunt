@@ -301,6 +301,7 @@ def list_contacts(conn: psycopg.Connection, resolved: bool | None = None) -> lis
         where = "WHERE k.company_id IS NULL"
     with conn.cursor() as cur:
         cur.execute(
+            # `where` is one of the fixed strings above, never user input.
             f"""
             SELECT k.id, k.name, k.email, k.company_id, k.company_guess, k.relationship,
                    k.notes, k.created_at,
@@ -308,7 +309,7 @@ def list_contacts(conn: psycopg.Connection, resolved: bool | None = None) -> lis
             FROM contacts k LEFT JOIN target_companies c ON c.id = k.company_id
             {where}
             ORDER BY k.id
-            """,
+            """,  # noqa: S608
             params,
         )
         return cur.fetchall()

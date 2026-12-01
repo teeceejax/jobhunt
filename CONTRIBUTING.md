@@ -4,23 +4,31 @@ Bug reports and pull requests are welcome.
 
 ## Set up
 
-You need Python 3.11+, Docker, and optionally [uv](https://docs.astral.sh/uv/).
+You need Python 3.11+, Docker, and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 docker compose up -d db
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
+uv sync --extra dev                  # installs the versions in uv.lock
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
 jobhunt init-db && jobhunt seed
-jobhunt serve                                       # http://localhost:8080
+jobhunt serve                        # http://localhost:8080
 ```
 
 ## Before opening a pull request
 
 ```bash
-ruff check src tests
+ruff check src tests                 # includes security rules
 ruff format --check src tests
 pytest
 ```
+
+If you change dependencies in `pyproject.toml`, run `uv lock` and commit
+`uv.lock`.
+
+CI also audits dependencies (pip-audit), scans history for secrets (Gitleaks)
+and the container image (Trivy), and runs CodeQL on the public repository. The
+Gitleaks and Trivy versions are pinned in `.github/workflows/ci.yml` and are
+updated by hand.
 
 Tests use the `jobhunt_test` database on `localhost:5433`, creating it if needed
 and **emptying it** between tests. Override with `TEST_DATABASE_URL` and

@@ -1,0 +1,45 @@
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7 # let a new release settle before adopting it
+    groups:
+      uv:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7 # let a new release settle before adopting it
+    groups:
+      docker:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7 # let a new release settle before adopting it
+    groups:
+      docker-compose:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # A new Postgres major version can't read the existing data volume.
+      - dependency-name: pgvector/pgvector
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7 # let a new release settle before adopting it
+    groups:
+      github-actions:
+        patterns: ["*"]
+        update-types: [minor, patch]

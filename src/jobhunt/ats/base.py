@@ -115,7 +115,8 @@ async def request_with_retry(
             last_exc = exc
             if attempt < retries:
                 await asyncio.sleep(backoff * (2**attempt))
-    assert last_exc is not None
+    if last_exc is None:
+        raise ValueError("retries must be zero or more")
     raise last_exc
 
 
