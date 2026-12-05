@@ -1,5 +1,7 @@
 # jobHunt
 
+![Shortlist of ranked job matches with application stages](docs/images/matches.jpg)
+
 A job search tool you run on your own computer. It watches company job boards
 directly, ranks open roles against your profile, tracks your applications, and
 shows you where you already know someone.
@@ -37,6 +39,9 @@ minutes. After that it checks again every three hours while it's running.
 1. **Profile**: enter your target titles and skills, or start from your resume.
 2. **Companies**: paste a careers page address to track more companies. The
    starter list leans towards tech, so remove what you don't want.
+
+   ![Companies page listing tracked job boards](docs/images/companies.jpg)
+
 3. **My matches**: your ranked shortlist. Set a stage to track an application.
 4. **Contacts**: add people you know. Roles at their companies are flagged, and
    **Draft intro** copies a message for you to edit and send. jobHunt never
