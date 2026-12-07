@@ -1,22 +1,21 @@
 "use strict";
 const form = $('form');
-const LISTS = ['target_titles', 'skills', 'focus_companies'];
+const LISTS = ['target_titles', 'skills'];
 const TEXT = ['name', 'email', 'headline', 'proof_url', 'proof_summary'];
+const NUMBER = 'years_experience';
 
 function fill(values) {
-  [...TEXT, ...LISTS].forEach((key) => {
+  [...TEXT, ...LISTS, NUMBER].forEach((key) => {
     const value = values[key];
-    if (value && value.length) {
+    if (value !== null && value !== undefined && value !== '' && value.length !== 0) {
       form.elements[key].value = Array.isArray(value) ? value.join(', ') : value;
     }
   });
 }
 
 async function load() {
-  const [{ profile }, { companies }] = await Promise.all([api('/api/profile'), api('/api/companies')]);
+  const { profile } = await api('/api/profile');
   if (profile) fill(profile);
-  const names = companies.filter((c) => c.active).map((c) => c.name);
-  $('tracked').textContent = names.length ? `Tracked: ${names.join(', ')}` : 'No companies tracked yet.';
 }
 
 $('resume').addEventListener('change', async (event) => {
@@ -38,12 +37,11 @@ form.addEventListener('submit', async (event) => {
   const body = {};
   TEXT.forEach((key) => { body[key] = form.elements[key].value; });
   LISTS.forEach((key) => { body[key] = splitList(form.elements[key].value); });
+  const years = form.elements[NUMBER].value;
+  body[NUMBER] = years === '' ? null : Number(years);
   try {
-    const saved = await api('/api/profile', { method: 'PUT', body });
-    const unknown = saved.unknown_companies;
-    message($('result'), unknown.length ? 'warn' : 'good', unknown.length
-      ? `Saved, but these focus companies aren't tracked and were ignored: ${unknown.join(', ')}`
-      : 'Saved. See your ranked roles under “My matches”.');
+    await api('/api/profile', { method: 'PUT', body });
+    message($('result'), 'good', 'Saved. See your ranked roles under “My matches”.');
   } catch (error) {
     message($('result'), 'bad', error.message);
   }

@@ -159,7 +159,8 @@ def embed_job_text(job: dict) -> str:
 
 
 def embed_profile_text(profile: dict) -> str:
+    # Skills carry the weight; titles are only a light hint.
     parts = [profile.get("headline") or ""]
+    parts += (profile.get("skills") or []) * 3
     parts += profile.get("target_titles") or []
-    parts += (profile.get("skills") or []) * 2  # skills weigh double
     return " ".join(p for p in parts if p)

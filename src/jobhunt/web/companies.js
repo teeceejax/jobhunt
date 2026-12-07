@@ -9,7 +9,7 @@ async function load() {
   if (!active.length) { el.innerHTML = '<div class="empty">No companies tracked yet.</div>'; return; }
   el.innerHTML = `<table><thead><tr><th>Company</th><th>Job system</th><th>Open roles</th><th>Last check</th><th></th></tr></thead><tbody>${
     active.map((c) => `<tr>
-      <td>${esc(c.name)}${c.focus ? '<span class="badge good">focus</span>' : ''}</td>
+      <td>${esc(c.name)}</td>
       <td class="muted">${esc(c.ats_provider)}</td>
       <td>${Number(c.open_jobs)}</td>
       <td class="muted">${c.last_error ? `<span class="badge bad">failed: ${esc(c.last_error.slice(0, 80))}</span>`

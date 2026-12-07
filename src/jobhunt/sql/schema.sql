@@ -6,7 +6,7 @@ CREATE EXTENSION IF NOT EXISTS vector;
 CREATE TABLE IF NOT EXISTS target_companies (
     id             SERIAL PRIMARY KEY,
     name           TEXT NOT NULL,
-    ats_provider   TEXT NOT NULL CHECK (ats_provider IN ('greenhouse', 'lever', 'ashby', 'workday')),
+    ats_provider   TEXT NOT NULL CHECK (ats_provider IN ('greenhouse', 'lever', 'ashby', 'workday', 'freehire')),
     slug           TEXT NOT NULL,
     ats_config     JSONB NOT NULL DEFAULT '{}'::jsonb,  -- workday: {tenant, host, board}
     sector         TEXT,
@@ -20,6 +20,11 @@ CREATE TABLE IF NOT EXISTS target_companies (
     consecutive_failures INT NOT NULL DEFAULT 0,
     UNIQUE (ats_provider, slug)
 );
+
+-- Databases created before freehire existed carry the old, narrower provider list.
+ALTER TABLE target_companies DROP CONSTRAINT IF EXISTS target_companies_ats_provider_check;
+ALTER TABLE target_companies ADD CONSTRAINT target_companies_ats_provider_check
+    CHECK (ats_provider IN ('greenhouse', 'lever', 'ashby', 'workday', 'freehire'));
 
 CREATE TABLE IF NOT EXISTS jobs (
     job_uid         TEXT PRIMARY KEY,          -- e.g. "greenhouse:stripe:6123456"
@@ -65,6 +70,7 @@ CREATE TABLE IF NOT EXISTS job_events (
 CREATE INDEX IF NOT EXISTS idx_job_events_uid ON job_events(job_uid, occurred_at);
 
 -- You. A single row.
+-- (years_experience is added below for databases created before it existed.)
 CREATE TABLE IF NOT EXISTS profile (
     id             INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
     name           TEXT NOT NULL,
@@ -135,3 +141,5 @@ CREATE TABLE IF NOT EXISTS sync_runs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_sync_runs_company ON sync_runs(company_id, started_at DESC);
+
+ALTER TABLE profile ADD COLUMN IF NOT EXISTS years_experience INT;

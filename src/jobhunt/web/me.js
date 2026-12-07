@@ -27,7 +27,7 @@ async function loadMatches() {
   const { matches } = await api('/api/matches?limit=60');
   $('matchCount').textContent = `(${matches.length})`;
   if (!matches.length) {
-    el.innerHTML = '<div class="empty">No matches yet. Run a sync from the Jobs page, or broaden your target titles and focus companies.</div>';
+    el.innerHTML = '<div class="empty">No matches yet. Run a sync from the Jobs page, or add more skills to your profile.</div>';
     return;
   }
   el.innerHTML = `<table><thead><tr><th>Role</th><th>Company</th><th>Fit</th><th>Stage</th><th></th></tr></thead><tbody>${

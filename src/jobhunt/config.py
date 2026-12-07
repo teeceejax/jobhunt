@@ -63,11 +63,12 @@ class Config:
     close_guard_min_floor: int = _env(_int, "CLOSE_GUARD_MIN_FLOOR", 3)
     repost_window_days: int = _env(_int, "REPOST_WINDOW_DAYS", 90)
     workday_max_jobs: int = _env(_int, "WORKDAY_MAX_JOBS", 200)
+    freehire_max_jobs: int = _env(_int, "FREEHIRE_MAX_JOBS", 200)
     workday_concurrency: int = _env(_int, "WORKDAY_CONCURRENCY", 2)
     workday_fetch_details: bool = _env(_bool, "WORKDAY_FETCH_DETAILS", True)
 
     # Matching
-    match_min_score: float = _env(_float, "MATCH_MIN_SCORE", 0.20)
+    match_min_score: float = _env(_float, "MATCH_MIN_SCORE", 0.90)
     warm_intro_min_score: float = _env(_float, "WARM_INTRO_MIN_SCORE", 0.42)
 
     # Notifications

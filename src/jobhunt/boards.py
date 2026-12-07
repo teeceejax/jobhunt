@@ -10,7 +10,7 @@ from psycopg.types.json import Jsonb
 
 from .contacts import reresolve_contacts
 
-PROVIDERS = ("greenhouse", "lever", "ashby", "workday")
+PROVIDERS = ("greenhouse", "lever", "ashby", "workday", "freehire")
 # Slugs and Workday parts are placed into request URLs, so keep them strict.
 _SAFE_PART = re.compile(r"[A-Za-z0-9_.-]+")
 
@@ -27,7 +27,14 @@ def add_board(
     """Add a board, or re-enable and rename an existing one."""
     if provider not in PROVIDERS:
         raise ValueError(f"unknown provider '{provider}'")
-    for part in (slug, *(config or {}).values()):
+    if provider == "freehire":
+        from .ats.freehire import validate_search
+
+        config = validate_search(config or {})
+        parts = [slug]
+    else:
+        parts = [slug, *(config or {}).values()]
+    for part in parts:
         if not _SAFE_PART.fullmatch(part) or set(part) == {"."}:
             raise ValueError(f"invalid board identifier '{part}'")
     if provider == "workday" and not config:

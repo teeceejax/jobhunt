@@ -26,6 +26,7 @@ for _name in (
     "SYNC_INTERVAL_MINUTES",
 ):
     os.environ[_name] = ""
+os.environ["MATCH_MIN_SCORE"] = "0.20"  # the shipped default (0.90) hides most test roles
 
 from jobhunt.config import Config, get_config  # noqa: E402
 from jobhunt.db import connect, init_db  # noqa: E402

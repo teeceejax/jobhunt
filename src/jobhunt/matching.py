@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Any
 
 import psycopg
@@ -13,38 +14,97 @@ from .notify import enqueue_alert
 
 _TOKEN = re.compile(r"[a-z0-9+#.-]+")
 
+# How a role is scored: what it asks for (skills) and who it wants (experience) are the
+# score; text similarity is only a tiebreaker, because the built-in word-overlap
+# embedding is weak (about 0.1 for strong matches, 0.23 at best). The job title is not
+# scored on its own. A role that names 8 of your skills at your level scores about 0.91.
+W_SKILLS, W_EXPERIENCE, W_SEMANTIC = 0.70, 0.25, 0.05
+SEMANTIC_FULL = 0.25  # similarity at which the tiebreaker is maxed out
+# Nobody's profile skills all appear in one posting, so cover this many for a full score.
+SKILL_TARGET = 8
+
 _JOB_COLUMNS = """
     j.job_uid, j.company_id, j.title, j.location, j.is_remote, j.salary_min, j.salary_max,
-    j.currency, j.apply_url, j.first_seen_at,
-    c.name AS company_name, c.slug AS company_slug,
+    j.currency, j.apply_url, j.first_seen_at, j.tags, j.seniority,
+    LEFT(j.description_text, 8000) AS description_text,
+    -- a freehire board is a search, so the employer is stored on the job itself
+    CASE WHEN c.ats_provider = 'freehire' THEN COALESCE(j.department, c.name)
+         ELSE c.name END AS company_name,
+    c.slug AS company_slug,
     1 - (j.embedding <=> p.embedding) AS vec_score
 """
-# Open roles at active boards; if any board is marked "focus", only those.
+# Open roles at active boards.
 _JOB_SOURCE = """
     FROM jobs j
     JOIN target_companies c ON c.id = j.company_id
     CROSS JOIN profile p
     WHERE j.status = 'open' AND j.embedding IS NOT NULL AND c.active
-      AND (c.focus OR NOT EXISTS (SELECT 1 FROM target_companies WHERE focus AND active))
 """
 
+# Seniority ladder shared by freehire's labels and common title words.
+_LEVELS = {
+    "intern": 0, "internship": 0,
+    "junior": 1, "jr": 1, "entry": 1, "associate": 1,
+    "middle": 2, "mid": 2, "intermediate": 2,
+    "senior": 3, "sr": 3,
+    "lead": 4, "staff": 4, "manager": 4,
+    "principal": 5, "director": 5,
+    "c_level": 6, "vp": 6, "head": 6,
+}  # fmt: skip
+_UNDER, _OVER = 0.30, 0.15  # fit lost per level a role is above / below you
 
-def _title_overlap(job_title: str, target_titles: list[str]) -> float:
-    """Best fraction of any target title's words that appear in the job title."""
-    job_tokens = set(_TOKEN.findall((job_title or "").lower()))
-    best = 0.0
-    for target in target_titles or []:
-        words = set(_TOKEN.findall(target.lower()))
-        if words:
-            best = max(best, len(words & job_tokens) / len(words))
-    return best
+
+@lru_cache(maxsize=512)
+def _skill_pattern(skill: str) -> re.Pattern[str]:
+    return re.compile(r"(?<![a-z0-9+#])" + re.escape(skill.lower()) + r"(?![a-z0-9+#])")
 
 
-def _score(job: dict, target_titles: list[str]) -> float:
+def skill_match(job: dict, skills: list[str]) -> tuple[float, list[str]]:
+    """Which of your skills the role mentions, and the 0-1 coverage that scores it."""
+    text = " ".join(
+        [job["title"] or "", *(job.get("tags") or []), job.get("description_text") or ""]
+    )
+    text = text.lower()
+    found = [s for s in skills if s.strip() and _skill_pattern(s.strip()).search(text)]
+    return min(1.0, len(found) / min(len(skills), SKILL_TARGET)) if skills else 0.0, found
+
+
+def _years_to_level(years: int | None) -> int | None:
+    if years is None:
+        return None
+    for limit, level in ((2, 1), (5, 2), (9, 3), (13, 4)):
+        if years < limit:
+            return level
+    return 5
+
+
+def _job_level(job: dict) -> int | None:
+    label = (job.get("seniority") or "").lower()
+    if label in _LEVELS:
+        return _LEVELS[label]
+    words = _TOKEN.findall((job["title"] or "").lower())
+    return next((_LEVELS[w] for w in words if w in _LEVELS), None)
+
+
+def experience_fit(job: dict, years: int | None) -> float:
+    """1.0 when the role is pitched at your level; neutral when either side is unknown."""
+    mine, theirs = _years_to_level(years), _job_level(job)
+    if mine is None or theirs is None:
+        return 0.5
+    gap = theirs - mine
+    return max(0.0, 1.0 - (_UNDER * gap if gap > 0 else _OVER * -gap))
+
+
+def assess(job: dict, profile: dict) -> dict[str, Any]:
+    """Score one role against the profile, and say why."""
     vec = float(job["vec_score"])
     if vec != vec:  # NaN: pgvector returns it for an all-zero vector
         vec = 0.0
-    return 0.65 * vec + 0.35 * _title_overlap(job["title"], target_titles)
+    coverage, found = skill_match(job, profile["skills"] or [])
+    fit = experience_fit(job, profile.get("years_experience"))
+    similarity = min(max(vec, 0.0) / SEMANTIC_FULL, 1.0)
+    score = W_SKILLS * coverage + W_EXPERIENCE * fit + W_SEMANTIC * similarity
+    return {"score": score, "matched_skills": found}
 
 
 def _load_profile(conn: psycopg.Connection) -> dict | None:
@@ -71,16 +131,18 @@ def matches(
 
     out: list[dict[str, Any]] = []
     for job in jobs:
-        score = _score(job, profile["target_titles"])
-        if score < cfg.match_min_score:
+        result = assess(job, profile)
+        if result["score"] < cfg.match_min_score:
             continue
         company_id = job.pop("company_id")
-        job.pop("vec_score")
+        for name in ("vec_score", "tags", "seniority", "description_text"):
+            job.pop(name)
         out.append(
             {
                 **job,
                 "company": job["company_name"],
-                "score": round(score, 3),
+                "score": round(result["score"], 3),
+                "matched_skills": result["matched_skills"],
                 "has_connector": company_id in connected,
                 "application": tracked.get(job["job_uid"]),
             }
@@ -103,7 +165,8 @@ def enqueue_for_jobs(conn: psycopg.Connection, job_uids: list[str], cfg: Config)
     found = 0
     link = f"{cfg.public_base_url.rstrip('/')}/me"
     for job in jobs:
-        score = _score(job, profile["target_titles"])
+        result = assess(job, profile)
+        score = result["score"]
         if score < cfg.match_min_score:
             continue
         found += 1
@@ -111,7 +174,8 @@ def enqueue_for_jobs(conn: psycopg.Connection, job_uids: list[str], cfg: Config)
             conn,
             kind="job_match",
             subject=f"New match: {job['title']} @ {job['company_name']} ({score * 100:.0f}%)",
-            body=f"{_job_summary(job)}\n\nYour matches: {link}",
+            body=f"{_job_summary(job)}\nYour skills it mentions: "
+            f"{', '.join(result['matched_skills']) or 'none named'}\n\nYour matches: {link}",
             channel=cfg.notify_channel,
             job_uid=job["job_uid"],
         )

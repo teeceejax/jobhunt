@@ -5,8 +5,8 @@ from jobhunt.config import Config, get_config
 from jobhunt.contacts import resolve_contact
 from jobhunt.embedding import Embedder
 from jobhunt.ingest import reconcile
-from jobhunt.matching import enqueue_for_jobs, intro_draft, matches
-from jobhunt.profile import ProfileError, get_profile, save_profile
+from jobhunt.matching import assess, enqueue_for_jobs, experience_fit, intro_draft, matches
+from jobhunt.profile import ProfileError, get_profile
 
 ML_JOB = {"description_text": "We build LLMs in Python and PyTorch.", "tags": ["ml", "llm"]}
 
@@ -56,32 +56,6 @@ def test_contact_at_company_adds_warm_intro_and_draft(db):
     assert matches(db)[0]["has_connector"] is True
 
 
-def test_focus_companies_limit_matches(db):
-    stripe = make_company(db, slug="stripe", name="Stripe")
-    other = make_company(db, slug="otherco", name="Other Co")
-    _open_job(db, stripe)
-    skipped = _open_job(db, other)
-    make_profile(db, focus_companies=["Stripe"])
-    assert [m["company"] for m in matches(db)] == ["Stripe"]
-    assert enqueue_for_jobs(db, [skipped.job_uid], get_config()) == 0
-
-
-def test_focus_matches_are_found_behind_many_better_ones(db):
-    """Regression: focus filtering used to happen after a global top-N cut."""
-    big = make_company(db, slug="bigco", name="Big Co")
-    reconcile(
-        db,
-        big,
-        [make_job(big, str(i), "Machine Learning Engineer", **ML_JOB) for i in range(150)],
-        get_config(),
-        Embedder(),
-    )
-    small = make_company(db, slug="smallco", name="Small Co")
-    _open_job(db, small, title="Learning Engineer")
-    make_profile(db, focus_companies=["Small Co"])
-    assert [m["company"] for m in matches(db)] == ["Small Co"]
-
-
 def test_matches_are_ranked_and_skip_removed_boards(db):
     company = make_company(db)
     make_profile(db)
@@ -96,7 +70,8 @@ def test_matches_are_ranked_and_skip_removed_boards(db):
 def test_profile_validation_and_replace(db):
     for bad in (
         {"name": ""},
-        {"target_titles": []},
+        {"years_experience": 99},
+        {"years_experience": "lots"},
         {"skills": []},
         {"proof_url": "javascript:alert(1)"},
         {"email": "nope"},
@@ -109,15 +84,82 @@ def test_profile_validation_and_replace(db):
     assert db.execute("SELECT COUNT(*) AS n FROM profile").fetchone()["n"] == 1
 
 
-def test_unknown_focus_companies_are_reported(db):
-    make_company(db, slug="stripe", name="Stripe")
-    result = save_profile(
-        db,
-        {
-            "name": "M",
-            "target_titles": ["x"],
-            "skills": ["y"],
-            "focus_companies": ["Stripe", "Nowhere"],
-        },
+PROFILE = {"skills": ["python", "postgres", "c++", "machine learning"], "years_experience": 7}
+
+
+def _role(title="Engineer", desc="", tags=(), seniority=None, vec=0.3):
+    return {
+        "title": title,
+        "description_text": desc,
+        "tags": list(tags),
+        "seniority": seniority,
+        "vec_score": vec,
+    }
+
+
+def test_skills_matter_more_than_title():
+    asked = _role("Platform Engineer", "Python, Postgres and C++ required", seniority="senior")
+    titled = _role("Machine Learning Engineer", "Join our friendly team", seniority="senior")
+    a, t = assess(asked, PROFILE), assess(titled, PROFILE)
+    assert a["score"] > t["score"]
+    assert a["matched_skills"] == ["python", "postgres", "c++"]
+
+
+def test_skill_match_is_whole_word():
+    found = assess(_role(desc="We use pythonic style and postgresql"), PROFILE)["matched_skills"]
+    assert found == []
+    assert assess(_role(desc="Strong Machine Learning."), PROFILE)["matched_skills"] == [
+        "machine learning"
+    ]
+
+
+def test_experience_fit():
+    assert experience_fit(_role(seniority="senior"), 7) == 1.0
+    assert experience_fit(_role(seniority="principal"), 7) < experience_fit(
+        _role(seniority="junior"), 7
+    )  # reaching up costs more than reaching down
+    assert experience_fit(_role("Staff Engineer"), 7) < 1.0  # level read from the title
+    assert experience_fit(_role(), 7) == 0.5  # unknown level is neutral
+    assert experience_fit(_role(seniority="senior"), None) == 0.5
+
+
+def test_profile_years_roundtrip(db):
+    make_profile(db, years_experience=7)
+    assert get_profile(db)["years_experience"] == 7
+    make_profile(db, years_experience=None)
+    assert get_profile(db)["years_experience"] is None
+
+
+def test_default_threshold_is_ninety_percent_and_filters(db, monkeypatch):
+    from jobhunt.config import Config
+
+    monkeypatch.delenv("MATCH_MIN_SCORE")
+    assert Config().match_min_score == 0.90
+    company = make_company(db)
+    make_profile(db, skills=["python", "pytorch", "llm", "ml"], years_experience=7)
+    _open_job(db, company)
+    assert matches(db, Config(match_min_score=0.2))  # a loose cutoff finds it
+    assert matches(db, Config(match_min_score=0.99)) == []  # a strict one drops it
+
+
+def test_strong_match_clears_ninety_percent():
+    profile = {
+        "skills": ["python", "postgres", "docker", "aws", "sql", "redis", "go", "kafka"],
+        "years_experience": 7,
+    }
+    strong = _role(
+        "Backend Engineer",
+        "Python Postgres Docker AWS SQL Redis Go Kafka",
+        seniority="senior",
+        vec=0.05,
     )
-    assert result["unknown_companies"] == ["Nowhere"]
+    half = _role("Backend Engineer", "Python Postgres Docker AWS", seniority="senior", vec=0.05)
+    wrong_level = _role(
+        "Backend Engineer",
+        "Python Postgres Docker AWS SQL Redis Go Kafka",
+        seniority="intern",
+        vec=0.05,
+    )
+    assert assess(strong, profile)["score"] >= 0.90
+    assert assess(half, profile)["score"] < 0.90
+    assert assess(wrong_level, profile)["score"] < 0.90

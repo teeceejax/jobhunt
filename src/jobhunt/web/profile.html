@@ -22,17 +22,18 @@
     <label for="name">Name *</label><input id="name" name="name" required>
     <label for="email">Email (for email alerts)</label><input id="email" name="email" type="email">
     <label for="headline">Headline</label><input id="headline" name="headline" placeholder="Senior accountant">
-    <label for="target_titles">Target job titles * (comma-separated)</label>
-    <input id="target_titles" name="target_titles" required placeholder="Product Manager, Program Manager">
     <label for="skills">Skills * (comma-separated)</label>
     <input id="skills" name="skills" required placeholder="budgeting, excel, forecasting">
+    <div class="hint">Roles are ranked mostly on how many of these they ask for.</div>
+    <label for="years_experience">Years of experience</label>
+    <input id="years_experience" name="years_experience" type="number" min="0" max="60" placeholder="7">
+    <div class="hint">Used to favour roles at your level.</div>
+    <label for="target_titles">Job titles you'd consider (optional, comma-separated)</label>
+    <input id="target_titles" name="target_titles" placeholder="Product Manager, Program Manager">
     <label for="proof_url">Portfolio or profile link</label>
     <input id="proof_url" name="proof_url" type="url" placeholder="https://">
     <label for="proof_summary">One thing you're proud of (used in intro drafts)</label>
     <textarea id="proof_summary" name="proof_summary" placeholder="I cut our month-end close from ten days to four"></textarea>
-    <label for="focus_companies">Focus companies (comma-separated)</label>
-    <input id="focus_companies" name="focus_companies" placeholder="Leave empty to match every tracked company">
-    <div class="hint" id="tracked"></div>
     <button class="primary" type="submit">Save profile</button>
   </form>
   <div id="result" class="msg" role="status"></div>

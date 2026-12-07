@@ -10,7 +10,7 @@ shows you where you already know someone.
   Lever, Ashby and Workday careers sites.
 - **Notices what changes.** New roles are flagged, roles that leave a feed are
   marked closed, and reposted roles are labelled.
-- **Ranked for you.** Open roles are scored against your target titles and skills.
+- **Ranked for you.** Open roles are scored on how well they match your skills and experience, not their job title.
 - **Your network.** Add people you know (or import your LinkedIn connections) and
   get a draft referral request for matching roles.
 - **Private.** Your profile, contacts and tracker live in your own database.
@@ -36,7 +36,7 @@ minutes. After that it checks again every three hours while it's running.
 
 ## Use it
 
-1. **Profile**: enter your target titles and skills, or start from your resume.
+1. **Profile**: enter your skills and years of experience, or start from your resume.
 2. **Companies**: paste a careers page address to track more companies. The
    starter list leans towards tech, so remove what you don't want.
 
@@ -101,6 +101,7 @@ Inside Docker, prefix commands with `docker compose exec app`, for example
 | `jobhunt detect-board <careers-url> [--add]` | find a company's job board |
 | `jobhunt add-company <name> <provider> <slug>` | add a Greenhouse, Lever or Ashby board |
 | `jobhunt add-workday <name> <careers-url>` | add a Workday board |
+| `jobhunt add-search <name> [--skills ..] [--industry ..] [--category ..]` | track a [freehire](https://freehire.me) search by skill, industry or role type, not by company |
 | `jobhunt remove-company <slug>` | stop tracking a company |
 | `jobhunt sync [--only <slug>] [--dispatch]` | check for new and closed roles now |
 | `jobhunt matches` | print your shortlist |
@@ -126,9 +127,15 @@ public job feeds ──▶ sync ──▶ PostgreSQL + pgvector ──▶ web ap
 
 - A role missing from a complete feed is marked closed. If a feed returns far
   fewer roles than before, or is capped, nothing is closed.
-- The score is `0.65 × text similarity + 0.35 × title word overlap`. Similarity
-  is based on shared words, not meaning, so treat scores as a sorting aid. To use
-  a language model, replace `Embedder` in `src/jobhunt/embedding.py`.
+- Only roles scoring 90% or more are shown or alerted (`MATCH_MIN_SCORE`, default 0.90).
+  That means naming most of your skills at your level; lower it to see more.
+- The score is `0.70 × skill coverage + 0.25 × experience fit + 0.05 × text similarity`.
+  Skill coverage is how many of your skills the role mentions (a full score at 8).
+  Experience fit compares your years of experience with the role's level, and is
+  neutral when either is unknown (so such a role tops out near 83%). The job title
+  is not scored. Similarity is only a tiebreaker: it is based on shared words, not
+  meaning, so it is weak. To use a language
+  model, replace `Embedder` in `src/jobhunt/embedding.py`.
 
 ### Known limitations
 

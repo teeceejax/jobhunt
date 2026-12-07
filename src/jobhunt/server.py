@@ -87,9 +87,9 @@ class ProfileIn(BaseModel):
     headline: str = Field("", max_length=300)
     target_titles: list[str] = Field(default_factory=list, max_length=50)
     skills: list[str] = Field(default_factory=list, max_length=200)
+    years_experience: int | None = Field(None, ge=0, le=60)
     proof_url: str = Field("", max_length=2000)
     proof_summary: str = Field("", max_length=2000)
-    focus_companies: list[str] | None = Field(None, max_length=500)
 
 
 class CompanyIn(BaseModel):

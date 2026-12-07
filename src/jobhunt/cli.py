@@ -45,7 +45,7 @@ def cmd_boards(args) -> int:
 
     with connection() as conn:
         for b in list_boards(conn):
-            state = "off" if not b["active"] else "focus" if b["focus"] else "on"
+            state = "on" if b["active"] else "off"
             error = f"  last error: {b['last_error']}" if b["last_error"] else ""
             print(
                 f"{state:<6} {b['name']:<24} {b['ats_provider']:<11} {b['slug']:<20} "
@@ -83,6 +83,22 @@ def cmd_add_workday(args) -> int:
     return _add_board(
         args.name, "workday", args.slug or wd["tenant"], config=wd, sector=args.sector
     )
+
+
+def cmd_add_search(args) -> int:
+    import re
+
+    config = {
+        "skills": args.skills,
+        "industries": args.industry,
+        "categories": args.category,
+        "seniority": args.seniority,
+        "work_mode": args.work_mode,
+        "q": args.text,
+        "max_jobs": args.max_jobs,
+    }
+    slug = args.slug or re.sub(r"[^a-z0-9]+", "-", args.name.lower()).strip("-")[:40]
+    return _add_board(args.name, "freehire", slug or "search", config=config, sector=args.sector)
 
 
 def cmd_remove_company(args) -> int:
@@ -367,6 +383,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     wd.add_argument("--slug", help="registry slug (defaults to the tenant)")
     wd.add_argument("--sector")
+    fh = command("add-search", cmd_add_search, "track a freehire job search by skill or industry")
+    fh.add_argument("name", help="label for this search, e.g. 'Python in fintech'")
+    fh.add_argument("--skills", help="comma-separated, any match, e.g. python,go")
+    fh.add_argument("--industry", help="comma-separated, e.g. fintech,healthcare")
+    fh.add_argument("--category", help="comma-separated, e.g. backend,data_engineering")
+    fh.add_argument("--seniority", help="e.g. senior,staff")
+    fh.add_argument("--work-mode", help="remote, hybrid or onsite")
+    fh.add_argument("--text", help="optional words to match in titles and descriptions")
+    fh.add_argument("--slug", help="registry slug (defaults to the name)")
+    fh.add_argument("--max-jobs", type=int, help="most roles to pull (default 200)")
+    fh.add_argument("--sector")
     command("remove-company", cmd_remove_company, "stop polling a board").add_argument("slug")
     db_ = command("detect-board", cmd_detect_board, "find the job board behind a careers URL")
     db_.add_argument("url", help="e.g. https://example.com/careers")
