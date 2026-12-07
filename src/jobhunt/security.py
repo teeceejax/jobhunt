@@ -92,6 +92,9 @@ def _check(request: Request, cfg: Config) -> Response | None:
 async def security_middleware(request: Request, call_next):
     response = _check(request, get_config()) or await call_next(request)
     response.headers.update(_HEADERS)
+    # Make browsers re-check pages and scripts, so an update never runs new HTML with an
+    # old cached script. Unchanged files still answer 304 via their ETag.
+    response.headers.setdefault("Cache-Control", "no-cache")
     return response
 
 

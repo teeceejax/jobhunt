@@ -36,6 +36,8 @@ def test_security_headers(db, client):
     headers = client.get("/").headers
     assert "default-src 'self'" in headers["content-security-policy"]
     assert headers["x-frame-options"] == "DENY"
+    assert headers["cache-control"] == "no-cache"
+    assert client.get("/static/profile.js").headers["cache-control"] == "no-cache"
 
 
 def test_oversized_upload_is_refused(db, client):
