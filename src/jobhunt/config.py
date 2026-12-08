@@ -70,6 +70,10 @@ class Config:
     # Matching
     match_min_score: float = _env(_float, "MATCH_MIN_SCORE", 0.90)
     warm_intro_min_score: float = _env(_float, "WARM_INTRO_MIN_SCORE", 0.42)
+    # Shortlist filters, comma-separated. Empty means no filtering.
+    title_include: str = _env(_str, "TITLE_INCLUDE", "")
+    title_exclude: str = _env(_str, "TITLE_EXCLUDE", "")
+    location_include: str = _env(_str, "LOCATION_INCLUDE", "")  # remote roles also pass
 
     # Notifications
     notify_channel: str = _env(_str, "NOTIFY_CHANNEL", "console")  # console | email | slack

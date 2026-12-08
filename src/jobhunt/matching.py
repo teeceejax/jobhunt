@@ -52,6 +52,37 @@ _LEVELS = {
     "c_level": 6, "vp": 6, "head": 6,
 }  # fmt: skip
 _UNDER, _OVER = 0.30, 0.15  # fit lost per level a role is above / below you
+# These titles are one leadership band; "Senior Director" must not read as just "Senior".
+_LEADER_WORDS = {"director", "vp", "svp", "evp", "head"}
+_LEADER_LEVEL = 5
+# Feeds sometimes give a placeholder instead of a place. Don't hide those roles.
+_UNKNOWN_LOCATION = re.compile(r"\s*(\d+ locations|unspecified)?\s*", re.I)
+
+
+def _normal_words(text: str) -> str:
+    """Lower-case words padded with spaces, so phrases only match whole words."""
+    words = re.findall(r"[a-z0-9]+", (text or "").lower())
+    words = ["senior" if w == "sr" else w for w in words]
+    return f" {' '.join(words)} "
+
+
+def _has_term(text: str, terms: str) -> bool:
+    haystack = _normal_words(text)
+    return any(_normal_words(t) in haystack for t in terms.split(",") if t.strip())
+
+
+def wanted(job: dict, cfg: Config) -> bool:
+    """Does the role pass your title and location filters?"""
+    title = job["title"] or ""
+    if cfg.title_include and not _has_term(title, cfg.title_include):
+        return False
+    if cfg.title_exclude and _has_term(title, cfg.title_exclude):
+        return False
+    if cfg.location_include and not job.get("is_remote"):
+        location = job.get("location") or ""
+        if not _UNKNOWN_LOCATION.fullmatch(location):
+            return _has_term(location, cfg.location_include)
+    return True
 
 
 @lru_cache(maxsize=512)
@@ -79,6 +110,11 @@ def _years_to_level(years: int | None) -> int | None:
 
 
 def _job_level(job: dict) -> int | None:
+    title = _normal_words(job["title"])
+    if _LEADER_WORDS & set(title.split()) or " vice president " in title:
+        return _LEADER_LEVEL
+    if " senior manager " in title:
+        return _LEVELS["manager"]
     label = (job.get("seniority") or "").lower()
     if label in _LEVELS:
         return _LEVELS[label]
@@ -131,6 +167,8 @@ def matches(
 
     out: list[dict[str, Any]] = []
     for job in jobs:
+        if not wanted(job, cfg):
+            continue
         result = assess(job, profile)
         if result["score"] < cfg.match_min_score:
             continue
@@ -165,6 +203,8 @@ def enqueue_for_jobs(conn: psycopg.Connection, job_uids: list[str], cfg: Config)
     found = 0
     link = f"{cfg.public_base_url.rstrip('/')}/me"
     for job in jobs:
+        if not wanted(job, cfg):
+            continue
         result = assess(job, profile)
         score = result["score"]
         if score < cfg.match_min_score:
